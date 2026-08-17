@@ -1,0 +1,109 @@
+---
+name: CD - Cloudflare R2 (Apply)
+
+on:
+  workflow_dispatch:
+    inputs:
+
+      account_id:
+        description: Cloudflare account ID
+        required: true
+        type: string
+
+      claim_name:
+        description: Claim name
+        required: true
+        type: string
+
+      claim_namespace:
+        description: Namespace for the claim
+        required: true
+        type: string
+        default: default
+
+      bucket_name:
+        description: "Name of the R2 bucket (3-64 characters)"
+        required: true
+        type: string
+        default: my-r2-bucket
+
+      location:
+        description: "Location hint (empty, wnam, enam, weur, eeur, apac, oc)"
+        required: false
+        type: string
+
+      jurisdiction:
+        description: "Jurisdiction (empty, default, eu, fedramp)"
+        required: false
+        type: string
+
+      storage_class:
+        description: "Storage class (empty, Standard, InfrequentAccess)"
+        required: false
+        type: string
+
+jobs:
+  apply:
+    name: Crossplane Apply
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Configure kubeconfig
+        run: |
+          mkdir -p $HOME/.kube
+          echo "${{ secrets.KUBECONFIG }}" | base64 --decode > $HOME/.kube/config
+          chmod 600 $HOME/.kube/config
+
+      - name: Install Crossplane Provider
+        run: kubectl apply -f provider/provider.yaml
+
+      - name: Wait for Provider
+        run: |
+          kubectl wait --for=condition=Healthy \
+            provider/wildbitca-provider-cloudflare-r2 --timeout=300s
+
+      - name: Create Cloudflare credentials secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          kubectl create secret generic cloudflare-creds \
+            --namespace crossplane-system \
+            --from-file=credentials=<(printf '{"api_token":"%s"}' "$CLOUDFLARE_API_TOKEN") \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Apply ProviderConfig
+        run: kubectl apply -f provider/provider-config.yaml
+
+      - name: Apply XRD and Composition
+        run: |
+          kubectl apply -f composition/xrd.yaml
+          kubectl apply -f composition/composition.yaml
+
+      - name: Apply Claim
+        run: |
+          sed -e "s/ACCOUNT_ID/${{ github.event.inputs.account_id }}/g" \
+            -e "s/CLAIM_NAME/${{ github.event.inputs.claim_name }}/g" \
+            -e "s/CLAIM_NAMESPACE/${{ github.event.inputs.claim_namespace }}/g" \
+            -e "s/BUCKET_NAME/${{ github.event.inputs.bucket_name }}/g" \
+            -e "s/LOCATION/${{ github.event.inputs.location }}/g" \
+            -e "s/JURISDICTION/${{ github.event.inputs.jurisdiction }}/g" \
+            -e "s/STORAGE_CLASS/${{ github.event.inputs.storage_class }}/g" \
+            composition/claim.yaml | kubectl apply -f -
+
+      - name: Wait for Bucket Ready
+        run: |
+          kubectl wait --for=condition=Ready \
+            r2bucketclaims.r2.cloudflare.example.org/${{ github.event.inputs.claim_name }} \
+            --namespace ${{ github.event.inputs.claim_namespace }} --timeout=300s
+
+      - name: Show Bucket Details
+        run: |
+          kubectl get r2bucketclaims.r2.cloudflare.example.org \
+            ${{ github.event.inputs.claim_name }} \
+            --namespace ${{ github.event.inputs.claim_namespace }} \
+            -o jsonpath='{range .status}{.}{"\n"}{end}'
