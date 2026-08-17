@@ -1,0 +1,8 @@
+---
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: wildbitca-provider-cloudflare-r2
+spec:
+  package: xpkg.upbound.io/wildbitca/provider-cloudflare-r2:v0.3.0
+  packagePullPolicy: IfNotPresent
