@@ -1,0 +1,15 @@
+---
+# Direct managed resource example (no Composition required).
+#
+# Replace ACCOUNT_ID with your Cloudflare account ID and give the bucket
+# a name that is unique within your account.
+apiVersion: r2.upjet-cloudflare.m.upbound.io/v1alpha1
+kind: Bucket
+metadata:
+  name: my-r2-bucket
+spec:
+  forProvider:
+    accountId: ACCOUNT_ID
+    name: my-r2-bucket
+  providerConfigRef:
+    name: cloudflare-provider-config
