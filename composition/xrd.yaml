@@ -1,0 +1,59 @@
+---
+apiVersion: apiextensions.crossplane.io/v1
+kind: CompositeResourceDefinition
+metadata:
+  name: r2buckets.r2.cloudflare.example.org
+spec:
+  group: r2.cloudflare.example.org
+  names:
+    kind: R2Bucket
+    plural: r2buckets
+  claimNames:
+    kind: R2BucketClaim
+    plural: r2bucketclaims
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                accountId:
+                  type: string
+                  description: The Cloudflare account ID in which to create the bucket.
+                bucketName:
+                  type: string
+                  description: >-
+                    Name of the R2 bucket (3-64 characters, lowercase letters,
+                    numbers and dashes).
+                location:
+                  type: string
+                  description: >-
+                    The location hint for the bucket.
+                    Valid values: wnam, enam, weur, eeur, apac, oc.
+                jurisdiction:
+                  type: string
+                  description: >-
+                    Jurisdiction for data sovereignty.
+                    Valid values: default, eu, fedramp.
+                storageClass:
+                  type: string
+                  description: >-
+                    Storage class for the bucket.
+                    Valid values: Standard, InfrequentAccess.
+              required:
+                - accountId
+                - bucketName
+            status:
+              type: object
+              properties:
+                bucketName:
+                  type: string
+                  description: Name of the created R2 bucket.
+                bucketId:
+                  type: string
+                  description: ID of the created R2 bucket.

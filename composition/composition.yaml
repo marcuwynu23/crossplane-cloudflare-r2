@@ -1,0 +1,54 @@
+---
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: r2buckets.r2.cloudflare.example.org
+  labels:
+    provider: cloudflare
+    service: r2
+spec:
+  compositeTypeRef:
+    apiVersion: r2.cloudflare.example.org/v1alpha1
+    kind: R2Bucket
+  resources:
+    - name: bucket
+      base:
+        apiVersion: r2.upjet-cloudflare.m.upbound.io/v1alpha1
+        kind: Bucket
+        spec:
+          forProvider:
+            accountId: ""
+            name: ""
+          providerConfigRef:
+            name: cloudflare-provider-config
+      patches:
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.bucketName
+          toFieldPath: metadata.name
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.accountId
+          toFieldPath: spec.forProvider.accountId
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.bucketName
+          toFieldPath: spec.forProvider.name
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.location
+          toFieldPath: spec.forProvider.location
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.jurisdiction
+          toFieldPath: spec.forProvider.jurisdiction
+        - type: FromCompositeFieldPath
+          fromFieldPath: spec.storageClass
+          toFieldPath: spec.forProvider.storageClass
+        # Publish outputs back to the composite resource status so that
+        # consumers can read the bucket name and ID.
+        - type: ToCompositeFieldPath
+          fromFieldPath: status.atProvider.name
+          toFieldPath: status.bucketName
+        - type: ToCompositeFieldPath
+          fromFieldPath: status.atProvider.id
+          toFieldPath: status.bucketId
+      readinessChecks:
+        - type: MatchString
+          fieldPath: status.atProvider.id
+          matchString: ".*"
